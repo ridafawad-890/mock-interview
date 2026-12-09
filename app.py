@@ -1,4 +1,37 @@
 
+    st.rerun()
+
+
+def handle_end_early() -> None:
+    llm = GroqLLM(api_key, model)
+    try:
+        with st.status("📝 Report Agent: compiling final evaluation...", expanded=True) as status:
+            generate_final_report(llm)
+            status.update(label="Report ready", state="complete", expanded=False)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Could not generate the report: {exc}")
+        return
+    st.rerun()
+
+
+# =========================================================================== rendering helpers
+def render_scorecard(slot) -> None:
+    ss = st.session_state
+    with slot:
+        st.subheader("📊 Live Rubric Scorecard")
+        evals = ss.evaluations
+        answered = len(evals)
+        avg = averages(evals)
+        prev = averages_excluding_last(evals) if answered >= 2 else None
+
+        def delta(key):
+            return round(avg[key] - prev[key], 1) if prev else None
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Clarity", f"{avg['clarity_score']:.1f}", delta("clarity_score"))
+        c2.metric("Depth", f"{avg['technical_depth_score']:.1f}", delta("technical_depth_score"))
+        c3.metric("Relevance", f"{avg['relevance_score']:.1f}", delta("relevance_score"))
+
         if ss.started:
             shown = TOTAL_QUESTIONS if ss.finished else min(ss.question_count, TOTAL_QUESTIONS)
             st.progress(answered / TOTAL_QUESTIONS, text=f"Question {shown} of {TOTAL_QUESTIONS}")
